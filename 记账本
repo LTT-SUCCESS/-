@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>极简记账本</title>
+    <!-- 引入 Tailwind CSS 用于快速构建美观的移动端 UI -->
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <!-- 引入 FontAwesome 图标库 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { -webkit-tap-highlight-color: transparent; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 h-screen flex flex-col overflow-hidden">
+
+    <!-- ================= 登录页面 ================= -->
+    <div id="login-page" class="flex-1 flex flex-col justify-center px-6 bg-white z-50 absolute inset-0">
+        <div class="sm:mx-auto sm:w-full sm:max-w-md">
+            <div class="text-center">
+                <i class="fa-solid fa-wallet text-5xl text-blue-500 mb-2"></i>
+                <h2 class="text-2xl font-bold tracking-tight text-gray-900">欢迎使用极简记账</h2>
+                <p class="mt-2 text-sm text-gray-500">请输入手机号直接登录/注册</p>
+            </div>
+        </div>
+
+        <div class="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
+            <div class="space-y-6">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">手机号码</label>
+                    <div class="mt-2">
+                        <input id="phone" type="tel" placeholder="请输入11位手机号" maxlength="11" class="block w-full rounded-md border-0 py-3 px-4 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-blue-600 text-lg">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">验证码</label>
+                    <div class="mt-2 flex gap-2">
+                        <input id="code" type="number" placeholder="六位验证码" maxlength="6" class="block flex-1 rounded-md border-0 py-3 px-4 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-inset focus:ring-blue-600 text-lg">
+                        <button id="send-code-btn" onclick="sendMockCode()" class="px-4 py-2 bg-gray-100 text-blue-600 rounded-md font-medium text-sm active:bg-gray-200">获取验证码</button>
+                    </div>
+                </div>
+
+                <div>
+                    <button onclick="handleLogin()" class="flex w-full justify-center rounded-md bg-blue-600 px-3 py-3 text-lg font-semibold text-white shadow-sm hover:bg-blue-500 active:bg-blue-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600">立即登录</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= 主程序页面 (默认隐藏) ================= -->
+    <div id="main-app" class="flex-1 flex flex-col h-full hidden overflow-hidden">
+        
+        <!-- 顶部状态栏与切换 -->
+        <header class="bg-blue-600 text-white px-4 pt-6 pb-4 shadow-md shrink-0">
+            <div class="flex justify-between items-center mb-4">
+                <span class="text-xl font-bold"><i class="fa-solid fa-book-bookmark mr-2"></i>我的账本</span>
+                <span id="user-display" class="text-xs bg-blue-700 px-3 py-1 rounded-full"></span>
+            </div>
+            <!-- 资产看板 -->
+            <div class="grid grid-cols-3 gap-2 text-center mt-2">
+                <div>
+                    <p class="text-xs text-blue-200">本月结余</p>
+                    <p id="total-balance" class="text-xl font-bold mt-1">¥0.00</p>
+                </div>
+                <div class="border-l border-blue-500">
+                    <p class="text-xs text-blue-200">本月收入</p>
+                    <p id="total-income" class="text-lg font-semibold mt-1 text-green-200">¥0.00</p>
+                </div>
+                <div class="border-l border-blue-500">
+                    <p class="text-xs text-blue-200">本月支出</p>
+                    <p id="total-expense" class="text-lg font-semibold mt-1 text-red-200">¥0.00</p>
+                </div>
+            </div>
+        </header>
+
+        <!-- 中间内容滚动区 -->
+        <main class="flex-1 overflow-y-auto p-4 space-y-4" id="bill-list">
+            <!-- 动态渲染账单列表 -->
+        </main>
+
+        <!-- 底部导航栏 -->
+        <nav class="bg-white border-t border-gray-200 flex justify-around py-2 shrink-0 safe-bottom shadow-lg">
+            <button onclick="switchTab('list')" class="flex flex-col items-center text-blue-600" id="nav-list">
+                <i class="fa-solid fa-list-ul text-xl"></i>
+                <span class="text-xs mt-1">明细</span>
+            </button>
+            <button onclick="openAddModal()" class="flex flex-col items-center -mt-6">
+                <div class="bg-blue-600 text-white w-12 h-12 rounded-full flex items-center justify-center shadow-lg active:scale-95 transition-transform">
+                    <i class="fa-solid fa-plus text-xl"></i>
+                </div>
+                <span class="text-xs mt-1 text-gray-500">记一笔</span>
+            </button>
+            <button onclick="logout()" class="flex flex-col items-center text-gray-400" id="nav-logout">
+                <i class="fa-solid fa-right-from-bracket text-xl"></i>
+                <span class="text-xs mt-1">退出</span>
+            </button>
+        </nav>
+    </div>
+
+    <!-- ================= 记账弹窗 (Modal) ================= -->
+    <div id="add-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-end">
+        <div class="bg-white w-full rounded-t-2xl p-6 space-y-4 animate-slide-up safe-bottom">
+            <div class="flex justify-between items-center border-b pb-3">
+                <h3 class="text-lg font-bold">记一笔账</h3>
+                <button onclick="closeAddModal()" class="text-gray-400 p-1"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            
+            <!-- 类型选择 -->
+            <div class="flex bg-gray-100 p-1 rounded-lg">
+                <button id="type-expense" onclick="setRecordType('expense')" class="flex-1 py-2 text-center font-medium rounded-md bg-white text-gray-800 shadow-sm">支出</button>
+                <button id="type-income" onclick="setRecordType('income')" class="flex-1 py-2 text-center font-medium rounded-md text-gray-500">收入</button>
+            </div>
+
+            <!-- 金额输入 -->
+            <div class="relative">
+                <span class="absolute left-3 top-3 text-2xl font-bold text-gray-400">¥</span>
+                <input id="amount" type="number" step="0.01" placeholder="0.00" class="w-full bg-gray-50 rounded-lg py-3 pl-10 pr-4 text-2xl font-bold focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <!-- 分类选择 -->
+            <div>
+                <label class="block text-xs font-medium text-gray-500 mb-2">选择分类</label>
+                <div id="category-box" class="grid grid-cols-4 gap-2">
+                    <!-- 动态生成 -->
+                </div>
+            </div>
+
+            <!-- 备注 -->
+            <input id="remark" type="text" placeholder="写点备注吧..." class="w-full bg-gray-50 rounded-lg py-3 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+
+            <!-- 保存按钮 -->
+            <button onclick="saveRecord()" class="w-full bg-blue-600 text-white py-3 rounded-lg font-bold text-lg active:bg-blue-700">保存账单</button>
+        </div>
+    </div>
+
+    <!-- ================= JavaScript 业务逻辑 ================= -->
+    <script>
+        // 全局状态管理
+        let currentUser = localStorage.getItem('currentUser') || null;
+        let records = JSON.parse(localStorage.getItem('records')) || [];
+        let currentType = 'expense'; // expense 或 income
+        let selectedCategory = '餐饮';
+
+        // 分类定义
+        const categories = {
+            expense: ['餐饮', '购物', '交通', '娱乐', '住房', '医疗', '人情', '其他'],
+            income: ['工资', '兼职', '理财', '礼金', '其他']
+        };
+
+        // 初始化检查
+        window.onload = function() {
+            if (currentUser) {
+                showMainApp();
+            } else {
+                showLoginPage();
+            }
+        };
+
+        // 模拟发送验证码
+        function sendMockCode() {
+            const phone = document.getElementById('phone').value;
+            if(!(/^1[3-9]\d{9}$/.test(phone))) {
+                alert('请输入正确的11位手机号');
+                return;
+            }
+            const btn = document.getElementById('send-code-btn');
+            btn.disabled = true;
+            let sec = 60;
+            btn.innerText = `${sec}s`;
+            const timer = setInterval(() => {
+                sec--;
+                if(sec <= 0) {
+                    clearInterval(timer);
+                    btn.disabled = false;
+                    btn.innerText = '获取验证码';
+                } else {
+                    btn.innerText = `${sec}s`;
+                }
+            }, 1000);
+            
+            // 弹出模拟验证码，方便直接登录
+            setTimeout(() => { alert('【模拟短信】您的验证码是: 123456'); }, 500);
+        }
+
+        // 登录处理
+        function handleLogin() {
+            const phone = document.getElementById('phone').value;
+            const code = document.getElementById('code').value;
+
+            if(!(/^1[3-9]\d{9}$/.test(phone))) { alert('手机号格式不正确'); return; }
+            if(code !== '123456') { alert('验证码错误（请输入模拟验证码 123456）'); return; }
+
+            currentUser = phone;
+            localStorage.setItem('currentUser', phone);
+            showMainApp();
+        }
+
+        function showLoginPage() {
+            document.getElementById('login-page').classList.remove('hidden');
+            document.getElementById('main-app').classList.add('hidden');
+        }
+
+        function showMainApp() {
+            document.getElementById('login-page').classList.add('hidden');
+            document.getElementById('main-app').classList.remove('hidden');
+            document.getElementById('user-display').innerText = `用户: ${currentUser.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2')}`;
+            renderData();
+        }
+
+        function logout() {
+            if(confirm('确认退出当前账号？数据将安全保留在本地。')) {
+                localStorage.removeItem('currentUser');
+                currentUser = null;
+                showLoginPage();
+            }
+        }
+
+        // 渲染账单和统计看板
+        function renderData() {
+            // 过滤当前用户的账单
+            const userRecords = records.filter(r => r.user === currentUser);
+            
+            let incomeSum = 0;
+            let expenseSum = 0;
+            
+            const listContainer = document.getElementById('bill-list');
+            listContainer.innerHTML = '';
+
+            if (userRecords.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="text-center py-12 text-gray-400">
+                        <i class="fa-solid fa-receipt text-4xl mb-2"></i>
+                        <p class="text-sm">本月还没有账单，快去记一笔吧！</p>
+                    </div>`;
+            } else {
+                // 按时间倒序排序
+                userRecords.sort((a, b) => b.timestamp - a.timestamp);
+                
+                userRecords.forEach(item => {
+                    const isExpense = item.type === 'expense';
+                    if (isExpense) expenseSum += parseFloat(item.amount);
+                    else incomeSum += parseFloat(item.amount);
+
+                    const itemHtml = `
+                        <div class="bg-white p-4 rounded-xl shadow-sm flex justify-between items-center">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-full ${isExpense ? 'bg-red-50 text-red-500' : 'bg-green-50 text-green-500'} flex items-center justify-center font-bold">
+                                    ${item.category[0]}
+                                </div>
+                                <div>
+                                    <h4 class="font-semibold text-gray-800">${item.category}</h4>
+                                    <p class="text-xs text-gray-400">${item.remark || '无备注'} · ${item.date}</p>
+                                </div>
+                            </div>
+                            <span class="font-bold text-lg ${isExpense ? 'text-red-500' : 'text-green-600'}">
+                                ${isExpense ? '-' : '+'}${parseFloat(item.amount).toFixed(2)}
+                            </span>
+                        </div>`;
+                    listContainer.insertAdjacentHTML('beforeend', itemHtml);
+                });
+            }
+
+            // 更新顶部看板数据
+            document.getElementById('total-income').innerText = `¥${incomeSum.toFixed(2)}`;
+            document.getElementById('total-expense').innerText = `¥${expenseSum.toFixed(2)}`;
+            document.getElementById('total-balance').innerText = `¥${(incomeSum - expenseSum).toFixed(2)}`;
+        }
+
+        // 记账弹窗交互
+        function openAddModal() {
+            document.getElementById('add-modal').classList.remove('hidden');
+            setRecordType('expense');
+            document.getElementById('amount').value = '';
+            document.getElementById('remark').value = '';
+        }
+
+        function closeAddModal() {
+            document.getElementById('add-modal').classList.add('hidden');
+        }
+
+        function setRecordType(type) {
+            currentType = type;
+            const btnExpense = document.getElementById('type-expense');
+            const btnIncome = document.getElementById('type-income');
+            
+            if(type === 'expense') {
+                btnExpense.className = "flex-1 py-2 text-center font-medium rounded-md bg-white text-gray-800 shadow-sm";
+                btnIncome.className = "flex-1 py-2 text-center font-medium rounded-md text-gray-500";
+            } else {
+                btnIncome.className = "flex-1 py-2 text-center font-medium rounded-md bg-white text-gray-800 shadow-sm";
+                btnExpense.className = "flex-1 py-2 text-center font-medium rounded-md text-gray-500";
+            }
+            renderCategories();
+        }
+
+        function renderCategories() {
+            const box = document.getElementById('category-box');
+            box.innerHTML = '';
+            const list = categories[currentType];
+            selectedCategory = list[0]; // 默认选中第一个
+
+            list.forEach((cat, index) => {
+                const activeClass = index === 0 ? 'bg-blue-50 text-blue-600 border-blue-500' : 'bg-gray-50 text-gray-600 border-transparent';
+                const btn = `<button onclick="selectCategory(this, '${cat}')" class="cat-item border py-2 text-xs font-medium rounded-lg text-center ${activeClass}">${cat}</button>`;
+                box.insertAdjacentHTML('beforeend', btn);
+            });
+        }
+
+        function selectCategory(el, cat) {
+            document.querySelectorAll('.cat-item').forEach(item => {
+                item.className = "cat-item border py-2 text-xs font-medium rounded-lg text-center bg-gray-50 text-gray-600 border-transparent";
+            });
+            el.className = "cat-item border py-2 text-xs font-medium rounded-lg text-center bg-blue-50 text-blue-600 border-blue-500";
+            selectedCategory = cat;
+        }
+
+        // 保存记账记录
+        function saveRecord() {
+            const amount = document.getElementById('amount').value;
+            const remark = document.getElementById('remark').value;
+
+            if(!amount || parseFloat(amount) <= 0) {
+                alert('请输入有效的金额');
+                return;
+            }
+
+            const now = new Date();
+            const dateStr = `${now.getMonth()+1}-${now.getDate()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+
+            const newRecord = {
+                id: Date.now(),
+                user: currentUser,
+                type: currentType,
+                amount: parseFloat(amount).toFixed(2),
+                category: selectedCategory,
+                remark: remark,
+                date: dateStr,
+                timestamp: Date.now()
+            };
+
+            records.push(newRecord);
+            localStorage.setItem('records', JSON.stringify(records));
+            
+            closeAddModal();
+            renderData();
+        }
+    </script>
+</body>
+</html>
